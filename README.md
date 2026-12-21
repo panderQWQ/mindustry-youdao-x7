@@ -17,12 +17,20 @@
 
 - 设备：有道词典笔 X7（aarch64，1GB RAM），OpenFalcon `native-game-v1`
 - 共享 JVM：Java 25 jlink 裁剪版（约 60MB），路径 `/userdisk/shared/jre-pen`
-- 共享配置：`/userdisk/shared/launcher.conf`
+- 共享配置：`/userdisk/shared/launcher.conf`（首次启动自动从包内 `launcher.conf.default` 部署，无需手动配置）
   ```
-  JVM_URL=https://<你的JVM下载服务>/jre-pen.tar.gz
-  LOG_URL=https://<你的日志服务>/upload
-  FEEDBACK=0        # 1=用户同意上传日志
+  JVM_URL=https://49.234.39.198:8443/jre-pen.tar.gz
+  LOG_URL=https://49.234.39.198:8443/log
+  TOKEN=<访问令牌>
+  CERT=<服务器证书 PEM，\n 转义>
+  FEEDBACK=0        # 1=用户同意上传日志（默认 0，不上传）
   ```
+
+## 日志与隐私
+
+- 启动器在本地 `/userdisk/shared/logs/<appid>_<日期>.log` 记录设备型号、appid、事件时间。
+- **默认不上传**。只有用户在 `launcher.conf` 设 `FEEDBACK=1` 时，才把日志 POST 到日志服务器。
+- 传输层用自签 HTTPS + 证书校验（`CERT`）+ 访问令牌（`X-Launcher-Token`）+ 来源 IP 白名单，防中间人与滥用。
 
 ## 实测性能
 

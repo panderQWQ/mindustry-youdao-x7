@@ -44,6 +44,7 @@ static char g_appName[64] = "game";
 static char g_logPath[512] = "";
 static char g_jvmUrl[2048] = JVM_DOWNLOAD_URL;
 static char g_logUrl[2048] = LOG_UPLOAD_URL;
+static char g_token[256] = "";
 static int  g_feedback = 0;
 
 static void lb_mkdir_p(const char *path) {
@@ -76,6 +77,22 @@ static void lb_read_conf(void) {
         char *val = eq + 1; lb_trim(val);
         if (strcmp(key, "JVM_URL") == 0 && val[0]) snprintf(g_jvmUrl, sizeof(g_jvmUrl), "%s", val);
         else if (strcmp(key, "LOG_URL") == 0 && val[0]) snprintf(g_logUrl, sizeof(g_logUrl), "%s", val);
+        else if (strcmp(key, "TOKEN") == 0 && val[0]) snprintf(g_token, sizeof(g_token), "%s", val);
+        else if (strcmp(key, "CERT") == 0 && val[0]) {
+            /* 证书随配置提供：启动时写入共享目录供 curl --cacert 校验 */
+            lb_mkdir_p(SHARED_ROOT);
+            char cpath[512]; snprintf(cpath, sizeof(cpath), "%s/server.crt", SHARED_ROOT);
+            FILE *cf = fopen(cpath, "w");
+            if (cf) {
+                /* 配置里 \n 是转义的两字符，写回真实换行 */
+                for (char *p = val; *p; ++p) {
+                    if (p[0] == '\\' && p[1] == 'n') { fputc('\n', cf); p++; }
+                    else fputc(*p, cf);
+                }
+                fputc('\n', cf);
+                fclose(cf);
+            }
+        }
         else if (strcmp(key, "FEEDBACK") == 0) g_feedback = (strcmp(val, "1") == 0);
     }
     fclose(f);
@@ -146,9 +163,11 @@ static void lb_maybe_upload_log(void) {
     }
     char cmd[2048];
     snprintf(cmd, sizeof(cmd),
-             "curl -sS -f --connect-timeout 8 --max-time 60 "
+             "curl -sS -f --cacert " SHARED_ROOT "/server.crt "
+             "--connect-timeout 8 --max-time 60 "
+             "-H \"X-Launcher-Token: %s\" "
              "-F \"device=%s\" -F \"app=%s\" -F \"log=@%s\" \"%s\" >/dev/null 2>&1",
-             g_deviceModel, g_appId, g_logPath, g_logUrl);
+             g_token, g_deviceModel, g_appId, g_logPath, g_logUrl);
     int rc = system(cmd);
     lb_log("log-upload rc=%d", rc);
 }
@@ -181,14 +200,17 @@ static int lb_ensure_jvm(void) {
     snprintf(archive, sizeof(archive), "%s/jre-pen.tar.gz", SHARED_ROOT);
     char cmd[2300];
     snprintf(cmd, sizeof(cmd),
-             "curl -fL --connect-timeout 10 --max-time 600 -o %s \"%s\"",
-             archive, g_jvmUrl);
+             "curl -fL --cacert " SHARED_ROOT "/server.crt "
+             "--connect-timeout 10 --max-time 600 "
+             "-H \"X-Launcher-Token: %s\" -o %s \"%s\"",
+             g_token, archive, g_jvmUrl);
     int rc = system(cmd);
     if (rc != 0 || !lb_exists(archive)) {
         lb_log("JVM download FAILED curl rc=%d", rc);
         rmdir(lock); return 0;
     }
-    snprintf(cmd, sizeof(cmd), "tar -xzf %s -C %s", archive, SHARED_ROOT);
+    /* 笔上是 busybox tar：不支持 -z，必须先 gzip -d 再 tar -xf */
+    snprintf(cmd, sizeof(cmd), "gzip -dc %s | tar -xf - -C %s", archive, SHARED_ROOT);
     rc = system(cmd);
     unlink(archive);
     rmdir(lock);
@@ -199,9 +221,21 @@ static int lb_ensure_jvm(void) {
     return 1;
 }
 
-static void launcher_boot(const char *appid, const char *appname) {
+static void launcher_boot(const char *appid, const char *appname, const char *appdir) {
     snprintf(g_appId, sizeof(g_appId), "%s", appid ? appid : "unknown");
     snprintf(g_appName, sizeof(g_appName), "%s", appname ? appname : "game");
+
+    /* 首次运行：共享配置不存在则从包内 launcher.conf.default 自动部署（用户零配置） */
+    if (!lb_exists(SHARED_CONF) && appdir && appdir[0]) {
+        char src[700];
+        snprintf(src, sizeof(src), "%s/of_game/share/launcher.conf.default", appdir);
+        if (lb_exists(src)) {
+            lb_mkdir_p(SHARED_ROOT);
+            char cmd[1536];
+            snprintf(cmd, sizeof(cmd), "cp \"%s\" \"%s\" 2>/dev/null", src, SHARED_CONF);
+            system(cmd);
+        }
+    }
     lb_read_conf();
     lb_device_model();
     lb_log("=== launcher boot: device=%s app=%s(%s) feedback=%d ===",

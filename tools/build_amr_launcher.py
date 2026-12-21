@@ -44,10 +44,7 @@ def main():
     # 默认共享配置占位（设备端可覆盖；给了地址后改这里即可）
     conf = os.path.join(STAGE, "of_game", "share", "launcher.conf.default")
     with open(conf, "w") as f:
-        f.write("# 复制本文件到 /userdisk/shared/launcher.conf 后生效\n")
-        f.write("JVM_URL=JVM_URL_PLACEHOLDER\n")
-        f.write("LOG_URL=LOG_URL_PLACEHOLDER\n")
-        f.write("FEEDBACK=0\n")
+        f.write('# 词典笔启动器共享配置（两个游戏共用）\nJVM_URL=https://49.234.39.198:8443/jre-pen.tar.gz\nLOG_URL=https://49.234.39.198:8443/log\nTOKEN=gcdMVhJhnqb1yCAZR86G8vYDAsNtUvksm-bcPdh1DNE\nCERT=-----BEGIN CERTIFICATE-----\\nMIIDIjCCAgqgAwIBAgIUBmFNDnGH6WhmWbHclB9ryg0Q13gwDQYJKoZIhvcNAQEL\\nBQAwGDEWMBQGA1UEAwwNNDkuMjM0LjM5LjE5ODAeFw0yNjEyMjExMjI0MzJaFw0z\\nNjEyMTgxMjI0MzJaMBgxFjAUBgNVBAMMDTQ5LjIzNC4zOS4xOTgwggEiMA0GCSqG\\nSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDEZt/n0PWnmV+MinmXN4zdnbAJcYIJnoW+\\nD5GB3Nv6LkSJv1GyRIbtfu2sEDgoGbqnQm1bULwksurCNU2m0IDAqcpxAk6pLfic\\nO3TCKg5QvhNBx/CjiVRJ6H4KomcWzAF5WUbYbepROgHV8ff4PBfVIjEogY6NL7Fm\\n12KCpQgPtlI1n0yS+g1NzCItJ9YFAP6ea4PrAGHKXPzkFLQqRy+oD+1OTulOJj95\\nKMzqcJZ86qIcJF1icvNihHP+F++oxtoen0kozZcg0Va4JnX0Nxi0c+8cJKzriz1R\\nalRGDrulkWHTPyCFY/8WJqs6akEIupZakWFSBSz1EZwz+HMJCNC3AgMBAAGjZDBi\\nMB0GA1UdDgQWBBSf7VAY3InG5JZNoVamlzWsSY72jzAfBgNVHSMEGDAWgBSf7VAY\\n3InG5JZNoVamlzWsSY72jzAPBgNVHRMBAf8EBTADAQH/MA8GA1UdEQQIMAaHBDHq\\nJ8YwDQYJKoZIhvcNAQELBQADggEBAKtRkMalisgDgAsRXe2XxZqNGNl8L7CO5ls+\\nKnyZI723Mn3ioEPYC0egWyEBSGAmHC4l5hkvEQjqTVxxEqwYSnYZBRPY8v+DEW6G\\n6X1cPRataaiMO04kn7qqYe9Yy4fqtc01aR46TfLfDS90DUoGjWigRPwvrD/J3VfD\\nJVOi0sprVlTwHe2G3Q7IRnJyFU4C4JKavNtKswqyGBgzFFmRjILTEki/GYgbPHXo\\nacbgPOMssPHLqDEHF3ZFAA37G4NxeVg74ZglPwBJtUHElAZJj4nFI10p9Vpsql1v\\nsMWyH3MaH8wSRyrYEKbdxNytPFAnKGLWZxNwzDGMcsW6djcWWgA=\\n-----END CERTIFICATE-----\\n\nFEEDBACK=0\n')
 
     # 0 字节文件补 1 字节（install 的 zlib inflate 对 0 字节 entry 会失败）
     for root, _, files in os.walk(STAGE):

@@ -137,7 +137,7 @@ int main(int argc, char **argv) {
     if (appDir[0] && access(appDir, R_OK) != 0) appDir[0] = 0;
 
     /* 共享启动器：设备型号日志 + 可选反馈 + 共享 JVM 检测/下载 */
-    launcher_boot("8001891010070007", "Mindustry");
+    launcher_boot("8001891010070007", "Mindustry", appDir);
     if (!lb_ensure_jvm()) {
         lb_log("boot aborted: shared JVM unavailable");
         of_game_init();
