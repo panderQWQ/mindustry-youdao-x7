@@ -77,6 +77,7 @@ python3 tools/sshrun2.py "miniapp_cli install /tmp/mind.amr; \
 ## 致谢与许可
 
 - Mindustry：© Anuken，遵循其仓库许可（GPL-3.0）。
+- **本仓库整体按 GPL-3.0 授权**（见 [LICENSE](LICENSE)）：上游 Mindustry 是强 copyleft 许可证，衍生作品必须以同一许可证开源，没有选择其他许可证的余地。
 - Arc 引擎 Android 后端：Anuken/Arc。
 - OpenFalcon SDK：POSC-PMC/OpenFalcon-SDK（MIT）。
 - 本工程的移植胶水、GLES 后端与启动器代码：实验性质，按原项目许可使用。
