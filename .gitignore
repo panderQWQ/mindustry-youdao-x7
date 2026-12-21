@@ -1,0 +1,6 @@
+build/
+*.amr
+*.jar
+*.class
+*.so
+jdk/

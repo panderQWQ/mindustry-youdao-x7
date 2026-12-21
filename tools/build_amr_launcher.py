@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""打包 Mindustry 笔上移植 AMR：jvmhost + jre + GLES shim/JNI + Mindustry jar。"""
+import os, json, hashlib, zipfile, shutil
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RWX = os.path.join(ROOT, "..", "rwx-port")
+APPID = "8001891010070007"
+APP_NAME = "Mindustry"
+VERSION = "0.1.0"
+STAGE = os.path.join(ROOT, "build", "arm_stage")
+OUT = os.path.join(ROOT, "..", "dist", "mindustry_launcher_v%s.amr" % VERSION)
+JAR = "/home/pyx20130316/Desktop/AIworking/arc-build/Mindustry-160.8-arm64.jar"
+
+
+def main():
+    if os.path.isdir(STAGE):
+        shutil.rmtree(STAGE)
+    binDir = os.path.join(STAGE, "of_game", "bin")
+    share = os.path.join(STAGE, "of_game", "share")
+    os.makedirs(binDir, exist_ok=True)
+    os.makedirs(share, exist_ok=True)
+
+    shutil.copy2(os.path.join(ROOT, "build", "game_arm64_launcher"), os.path.join(binDir, "game_arm64"))
+    # Java 侧：我们的 Android 后端 + android.opengl shim
+    shutil.copytree(os.path.join(ROOT, "build", "cls"), os.path.join(share, "classes"))
+    shutil.copytree(os.path.join(ROOT, "build", "shimcls"), os.path.join(share, "classes"), dirs_exist_ok=True)
+    # GLES JNI
+    lib = os.path.join(share, "lib")
+    os.makedirs(lib, exist_ok=True)
+    shutil.copy2(os.path.join(ROOT, "build", "libgles_jni.so"), os.path.join(lib, "libgles_jni.so"))
+    # 游戏本体 jar
+    libs = os.path.join(share, "libs")
+    os.makedirs(libs, exist_ok=True)
+    shutil.copy2(JAR, os.path.join(libs, os.path.basename(JAR)))
+    # 不再打包 JRE：共享 JVM 由启动器从 /userdisk/shared/jre-pen 检测/下载
+
+    # 守卫页 stub（app.js.bin / index.js.bin）
+    for fname in ("app.js.bin", "index.js.bin"):
+        src = os.path.join(RWX, "build", "amr_stage", fname)
+        if os.path.exists(src):
+            shutil.copy2(src, os.path.join(STAGE, fname))
+    shutil.copy2(os.path.join(ROOT, "build", "app_icon.png"), os.path.join(STAGE, "app_icon.png"))
+
+    # 默认共享配置占位（设备端可覆盖；给了地址后改这里即可）
+    conf = os.path.join(STAGE, "of_game", "share", "launcher.conf.default")
+    with open(conf, "w") as f:
+        f.write("# 复制本文件到 /userdisk/shared/launcher.conf 后生效\n")
+        f.write("JVM_URL=JVM_URL_PLACEHOLDER\n")
+        f.write("LOG_URL=LOG_URL_PLACEHOLDER\n")
+        f.write("FEEDBACK=0\n")
+
+    # 0 字节文件补 1 字节（install 的 zlib inflate 对 0 字节 entry 会失败）
+    for root, _, files in os.walk(STAGE):
+        for fn in files:
+            fp = os.path.join(root, fn)
+            if os.path.getsize(fp) == 0:
+                with open(fp, "wb") as f:
+                    f.write(b"\n")
+
+    cert = {}
+    for root, _, files in os.walk(STAGE):
+        for fn in sorted(files):
+            fp = os.path.join(root, fn)
+            rel = os.path.relpath(fp, STAGE).replace(os.sep, "/")
+            if rel == "manifest.json":
+                continue
+            data = open(fp, "rb").read()
+            cert[rel] = {"size": len(data), "md5": hashlib.md5(data).hexdigest()}
+
+    manifest = {
+        "appName": APP_NAME, "appid": APPID, "version": VERSION, "icon": "app_icon.png",
+        "openfalcon": {"runtime": "native-game-v1", "minApiLevel": 3, "immersive": True,
+                       "requires": ["gpu.gles2", "runtime.native_game.v1", "input.multitouch", "game.immersive"]},
+        "cert": cert,
+    }
+    with open(os.path.join(STAGE, "manifest.json"), "w", encoding="utf-8") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2)
+
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+        for root, _, files in os.walk(STAGE):
+            for fn in sorted(files):
+                fp = os.path.join(root, fn)
+                z.write(fp, os.path.relpath(fp, STAGE))
+    print("packaged", OUT, os.path.getsize(OUT), "bytes")
+
+
+if __name__ == "__main__":
+    main()
