@@ -1,5 +1,7 @@
 # Mindustry · 有道词典笔 X7 移植版（像素工厂）
 
+> 预编译安装包（词典笔 X7）：[v0.0.0 release](https://github.com/panderQWQ/mindustry-youdao-x7/releases/tag/v0.0.0)
+
 把开源塔防/RTS **Mindustry（Anuken/Mindustry，v160.8）** 移植到 **有道词典笔 X7**（960×266 条形屏、aarch64、Mali-G52、OpenFalcon `native-game-v1`）上的实验性工程。
 
 这不是模拟器，也不是重新实现：它跑的是 Mindustry **desktop jar 里原封不动的 Java 游戏逻辑**（战役、建造、单位、AI、寻路、科技树、多人、UI），只把渲染与宿主换成能在词典笔上跑的形式。
