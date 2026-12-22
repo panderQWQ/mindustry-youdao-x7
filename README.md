@@ -49,6 +49,7 @@ native/gles_jni.c        GLES20 全部原生绑定（由 gen_gl20.py 生成）
 tools/gen_gl20.py        从 AndroidGL20 签名生成 Java shim + JNI C
 tools/jvmhost_mind.c     OpenFalcon 宿主（JNI + 帧循环 + 共享启动器）
 tools/build_amr_launcher.py  启动器 AMR 打包脚本
+tools/guard/app.js.bin,index.js.bin  原厂环境守卫页（QuickJS bytecode，名字写「像素工厂」）
 shared_launcher/launcher_boot.h  两个游戏共用的检测/下载/日志模块
 ```
 

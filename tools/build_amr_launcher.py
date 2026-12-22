@@ -35,8 +35,12 @@ def main():
     # 不再打包 JRE：共享 JVM 由启动器从 /userdisk/shared/jre-pen 检测/下载
 
     # 守卫页 stub（app.js.bin / index.js.bin）
+    # 注意：必须用「像素工厂」自己的 stub。以前是从 rwx 的 amr_stage 直接拷的，
+    # 里面写的名字是「铁锈战争」——原厂环境打开时提示页就写成铁锈了。
     for fname in ("app.js.bin", "index.js.bin"):
-        src = os.path.join(RWX, "build", "amr_stage", fname)
+        src = os.path.join(ROOT, "tools", "guard", fname)
+        if not os.path.exists(src):
+            src = os.path.join(RWX, "build", "amr_stage", fname)
         if os.path.exists(src):
             shutil.copy2(src, os.path.join(STAGE, fname))
     shutil.copy2(os.path.join(ROOT, "build", "app_icon.png"), os.path.join(STAGE, "app_icon.png"))
