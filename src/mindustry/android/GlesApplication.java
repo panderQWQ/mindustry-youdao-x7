@@ -40,9 +40,9 @@ public class GlesApplication implements Application {
         Core.graphics = graphics;
         this.input = new GlesInput();
         Core.input = input;
-        Core.settings = new Settings();
-        Core.audio = new Audio(false);   // 笔上无音频后端：禁用
-        Core.app = this;
+        Core.settings = new GlesSettings();
+        Core.app = this;                 // Audio.initialize() 会用到 Core.app.addListener
+        Core.audio = new Audio(true);    // SoLoud (miniaudio/ALSA) 在笔上可用
         Log.info("[GlesApp] GLES application ready @x@", width, height);
     }
 

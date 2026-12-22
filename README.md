@@ -11,7 +11,8 @@
 - **完整多点触控**：按设备 slot 映射到独立 pointer，支持单指平移、双指缩放、点按放置建筑。
 - **共享 JVM 启动器**：游戏包**不含 JRE**；两个移植（本工程与铁锈战争）共用一个 `/userdisk/shared/jre-pen`，缺失时按配置自动下载。
 - **日志与可选反馈**：记录设备型号、appid、事件；默认不上传，仅当用户在 `launcher.conf` 设 `FEEDBACK=1` 时上传。
-- **无声音**：两个游戏均为静音构建，不做任何声音相关测试。
+- **完整声音**：`Core.audio = new Audio(true)` 走 Arc 自带的 SoLoud（miniaudio → ALSA，笔上 `libasound` + `rockaa` 可用）；默认音量音效 55% / 音乐 40%（一次性校准，之后用户在设置里改的不会被覆盖）。
+- **主菜单「退出」有效**：`GlesApplication.exit()` 只置 `running=false`，由 `MindustryEntry.render()` 轮询后 `System.exit(0)` 真正退出。
 
 ## 运行环境
 

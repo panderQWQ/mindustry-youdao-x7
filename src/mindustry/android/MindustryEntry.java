@@ -55,6 +55,12 @@ public final class MindustryEntry {
                 if (frames % 300 == 0) t.printStackTrace();
             }
         }
+        // 主菜单「退出」按钮：GlesApplication.exit() 只置 running=false，这里把它变成真的退出
+        if (!app.isRunning()) {
+            Log.info("[mind] exit requested -> shutting down");
+            System.out.flush(); System.err.flush();
+            System.exit(0);
+        }
         if (frames - lastCmdCheck >= 6) { lastCmdCheck = frames; pollCmd(); pollStat(); }
         runPending();
         frames++;
