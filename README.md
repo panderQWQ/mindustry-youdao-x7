@@ -11,6 +11,7 @@
 - **复用原版 Arc 引擎**：直接加载 `Mindustry-160.8-arm64.jar`，未修改游戏本体 class。
 - **纯 GLES 后端**：新写 `arc.Graphics` / `arc.Input` / `arc.Files` / `GL20` 实现（`src/mindustry/android/`），JNI 打到真 Mali 驱动；自建 ES3 surfaceless 上下文 + FBO，读回 SHM 合成上屏。
 - **完整多点触控**：按设备 slot 映射到独立 pointer，支持单指平移、双指缩放、点按放置建筑。
+- **文件选择器**：`Vars.platform`（= `ClientLauncher`）的 `Platform.showFileChooser` 原版默认直接抛 `IllegalArgumentException("Not implemented on this platform!")`，所以「导入地图 / 蓝图 / 模组」点了没反应。`GlesLauncher` 覆写它，改用游戏自带的 `FileChooser.createFallbackFileChooser`（桌面版的 fallback 对话框）；`GlesFiles.getExternalStoragePath()` 改为数据目录 `/userdisk/mindustry-data`，选择框有内容可看。
 - **共享 JVM 启动器**：游戏包**不含 JRE**；两个移植（本工程与铁锈战争）共用一个 `/userdisk/shared/jre-pen`，缺失时按配置自动下载。
 - **日志与可选反馈**：记录设备型号、appid、事件；默认不上传，仅当用户在 `launcher.conf` 设 `FEEDBACK=1` 时上传。
 - **完整声音**：`Core.audio = new Audio(true)` 走 Arc 自带的 SoLoud（miniaudio → ALSA，笔上 `libasound` + `rockaa` 可用）；默认音量音效 55% / 音乐 40%（一次性校准，之后用户在设置里改的不会被覆盖）。
