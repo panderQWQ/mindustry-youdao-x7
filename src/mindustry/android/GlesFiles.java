@@ -8,7 +8,11 @@ import java.io.File;
 
 /** arc.Files 的 GLES 实现：外部目录可写，内部资源从 classpath(jar) 读。 */
 public final class GlesFiles implements Files {
-    public static final String externalPath = System.getProperty("rwx.data.dir", "/tmp/rwx-mindustry") + File.separator;
+    // 外部存储根 = 游戏数据目录（MindustryEntry 会设 mindustry.data.dir 到 /userdisk/mindustry-data）。
+    // 游戏自带的 FileChooserDialog 用 getExternalStoragePath() 当「家目录」的起点，
+    // 以前写死 /tmp/rwx-mindustry（不存在）→ 文件选择框一打开是空的。
+    public static final String externalPath =
+        System.getProperty("mindustry.data.dir", System.getProperty("rwx.data.dir", "/tmp/rwx-mindustry")) + File.separator;
     public static final String localPath = "assets" + File.separator;
 
     @Override public Fi get(String fileName, Files.FileType type) { return new GlesFi(fileName, type); }
