@@ -11,6 +11,7 @@
 - **完整多点触控**：按设备 slot 映射到独立 pointer，支持单指平移、双指缩放、点按放置建筑。
 - **JRE 内嵌**：JRE（Java 25 jlink 裁剪版，约 61MB）直接打进包内 `of_game/share/jre`，装机即用、不联网下载；包内没有时回落到共享的 `/userdisk/shared/jre-pen`。
 - **日志与可选反馈**：记录设备型号、appid、事件；默认不上传，仅当用户在 `launcher.conf` 设 `FEEDBACK=1` 时上传。
+- **系统输入法**：笔上没有软键盘，Arc/RWX 的 TextField 点上去原本打不出字；现在对话框文本框出现时写 `/tmp/pen_ime_req`，宿主用 `of_game_request_ime()` 调起 OpenFalcon 统一输入法，结果写回 `/tmp/pen_ime_res` 后回填。
 - **无声音**：两个游戏均为静音构建，不做任何声音相关测试。
 
 ## 运行环境
