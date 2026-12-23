@@ -90,7 +90,59 @@ public class GlesInput extends Input {
         if (down) queue.keyDown(code); else queue.keyUp(code);
     }
 
+    /* ---------------- 系统输入法桥 ----------------
+       笔上没有软键盘：Arc 的 Input.getTextInput 默认是空实现，点 TextField 不会有反应。
+       这里把 TextInput 请求写给宿主（/tmp/pen_ime_req），宿主用 OpenFalcon 的系统输入法
+       （of_game_request_ime）弹出，结果写回 /tmp/pen_ime_res，这里读出来回调 accepted。 */
+    private Input.TextInput pendingIme;
+    private boolean imeRequested;
+    private int imeWait;
+
+    @Override
+    public void getTextInput(Input.TextInput input) {
+        pendingIme = input;
+        imeRequested = false;
+        imeWait = 0;
+    }
+
+    @Override
+    public boolean isShowingTextInput() { return pendingIme != null; }
+
+    private void pollIme() {
+        if (pendingIme == null) return;
+        try {
+            java.io.File req = new java.io.File("/tmp/pen_ime_req");
+            if (!imeRequested) {
+                int max = pendingIme.maxLength > 0 ? pendingIme.maxLength : 128;
+                String text = pendingIme.text == null ? "" : pendingIme.text;
+                String hint = pendingIme.message == null ? "" : pendingIme.message;
+                /* 文件名带 pid，避免两个游戏同时开时串，但宿主读的是固定路径，这里直接写 */
+                java.nio.file.Files.write(req.toPath(),
+                    (max + "\n" + text.replace("\n", " ") + "\n" + hint.replace("\n", " ")).getBytes("UTF-8"));
+                imeRequested = true;
+            }
+            java.io.File res = new java.io.File("/tmp/pen_ime_res");
+            if (res.exists()) {
+                String body = new String(java.nio.file.Files.readAllBytes(res.toPath()), "UTF-8");
+                res.delete();
+                int nl = body.indexOf('\n');
+                String flag = nl < 0 ? body : body.substring(0, nl);
+                String text = nl < 0 ? "" : body.substring(nl + 1);
+                Input.TextInput ti = pendingIme;
+                pendingIme = null; imeRequested = false;
+                if ("1".equals(flag.trim())) {
+                    if (ti.accepted != null) ti.accepted.get(text);
+                } else {
+                    if (ti.canceled != null) ti.canceled.run();
+                }
+            }
+        } catch (Throwable t) {
+            pendingIme = null; imeRequested = false;
+        }
+    }
+
     void update() {
+        pollIme();
         queue.setProcessor(inputMultiplexer); // 同 SdlInput/AndroidInput：drain 前必须接上 multiplexer
         queue.drain();
     }

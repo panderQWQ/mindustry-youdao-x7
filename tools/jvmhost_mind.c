@@ -33,6 +33,8 @@ static long rwx_strtol(const char *nptr, char **endptr, int base) {
 
 #include "jni.h"
 #include "launcher_boot.h"
+#include "launcher_ui.h"
+#include "launcher_supervise.h"
 
 typedef jint(JNICALL *CreateJavaVM_t)(JavaVM **, void **, void *);
 
@@ -102,7 +104,6 @@ static int start_jvm(const char *javaHome, const char *classPath) {
     args.nOptions = 10;
     args.options = options;
     args.ignoreUnrecognized = JNI_TRUE;
-
     jint rc = create(&g_vm, (void **)&g_env, &args);
     if (rc != JNI_OK) {
         fprintf(stderr, "[jvmhost] JNI_CreateJavaVM failed rc=%d\n", (int)rc);
@@ -123,31 +124,15 @@ static int bind_java(void) {
     return 1;
 }
 
-int main(int argc, char **argv) {
-
-    /* OpenFalcon launches: game_arm64 --subengine --profile ... --app <id> --app-dir <dir> --page index
-       jre / classes are shipped next to the binary in <app-dir>/of_game/share/ */
-    for (int i = 1; i < argc; ++i) {
-        if (strcmp(argv[i], "--app-dir") == 0 && i + 1 < argc) {
-            snprintf(g_appDir, sizeof(g_appDir), "%s", argv[i + 1]);
-        }
-    }
-    #define appDir g_appDir
-    static char homeBuf[700], cpBuf[32768];
-    if (appDir[0] && access(appDir, R_OK) != 0) appDir[0] = 0;
-
-    /* 共享启动器：设备型号日志 + 可选反馈 + 共享 JVM 检测/下载 */
-    launcher_boot("8001891010070007", "Mindustry", appDir);
-    if (!lb_ensure_jvm()) {
-        lb_log("boot aborted: shared JVM unavailable");
-        of_game_init();
-        of_game_mark_boot_failed();
-        return 1;
-    }
+/* 子进程里跑的：建 classpath -> 起 JVM -> 绑定 Java -> init -> 渲染循环。
+   返回 0 表示正常结束（用户退出），非 0 表示启动/运行失败。 */
+static int mind_job(void)
+{
+    const char *appDir = g_appDir;
+    static char cpBuf[32768];
     const char *home = launcher_jvm_home();
     const char *cp = getenv("RWX_JAVA_CP");
     if (!cp) {
-        /* <share>/classes + <share>/desktop + every jar under <share>/libs */
         size_t n = 0;
         cpBuf[0] = 0;
         n += snprintf(cpBuf + n, sizeof(cpBuf) - n, "%s/of_game/share/classes:%s/of_game/share/desktop",
@@ -170,61 +155,11 @@ int main(int argc, char **argv) {
     }
     lb_log("jvm home=%s cp=%zu chars", home, strlen(cp));
 
-    if (!of_game_init()) {
-        fprintf(stderr, "[jvmhost] of_game_init failed\n");
-        return 1;
-    }
-    of_game_set_immersive(true);
-
-    of_game_set_render_size(of_game_width(), of_game_height(), false);
     int W = of_game_render_width();
     int H = of_game_render_height();
-    int stride = of_game_render_stride();   /* bytes */
+    int stride = of_game_render_stride();
 
-    /* fontconfig 是 Java2D 字体子系统运行时 dlopen 的；先 RTLD_GLOBAL 预载。
-       fonts.conf 在 <app-dir>/of_game/share/fonts/，其中 <dir> 是包内绝对路径，
-       这里按 app-dir 现写一份到 /tmp，保证 AMR 自包含。 */
-    {
-        static char fcBuf[700], fconfBuf[700];
-        const char *fc = getenv("RWX_LIBFC");
-        if (!fc) { snprintf(fcBuf, sizeof(fcBuf), "%s/of_game/share/lib/libfontconfig.so.1", appDir);
-                   fc = (access(fcBuf, R_OK) == 0) ? fcBuf : "/userdisk/java/libfc/libfontconfig.so.1"; }
-        void *fch = dlopen(fc, RTLD_NOW | RTLD_GLOBAL);
-        if (!fch) fprintf(stderr, "[jvmhost] fontconfig preload failed: %s\n", dlerror());
-        /* 笔上没有 X11：预载空符号桩；libGL.so.1 是我们的 shim（链 libmali 提供真 gl*，glX* 给空桩）；
-           GPU 路径下 libEGL 由 of_game_init_gl_headless 从 gpu-runtime 加载真库，不再装 EGL 桩。 */
-        {
-            static const char *stubNames[3] = {"libX11.so.6", "libGL.so.1", (const char *)0};
-            for (int i = 0; stubNames[i] != 0; ++i) {
-                char sp[700];
-                snprintf(sp, sizeof(sp), "%s/of_game/share/lib/%s", appDir, stubNames[i]);
-                void *h2 = dlopen(sp, RTLD_NOW | RTLD_GLOBAL);
-                if (!h2) fprintf(stderr, "[jvmhost] stub %s failed: %s\n", stubNames[i], dlerror());
-            }
-        }
-        mkdir("/tmp/rwxhome", 0777);
-        mkdir("/tmp/rwxtmp", 0777);
-        setenv("HOME", "/tmp/rwxhome", 1);
-        const char *fconf = getenv("RWX_FONTCONFIG");
-        if (!fconf) {
-            /* write a minimal fonts.conf with absolute <dir> into /tmp (self-contained AMR) */
-            snprintf(fconfBuf, sizeof(fconfBuf), "/tmp/rwx_fonts.conf");
-            FILE *fp = fopen(fconfBuf, "w");
-            if (fp) {
-                fprintf(fp,
-                    "<?xml version=\"1.0\"?>\n"
-                    "<!DOCTYPE fontconfig SYSTEM \"urn:fontconfig:fonts.dtd\">\n"
-                    "<fontconfig>\n"
-                    "  <dir>%s/of_game/share/fonts</dir>\n"
-                    "  <cachedir>/tmp/fontcache</cachedir>\n"
-                    "</fontconfig>\n", appDir);
-                fclose(fp);
-            }
-            fconf = fconfBuf;
-        }
-        setenv("FONTCONFIG_FILE", fconf, 1);
-        fprintf(stderr, "[jvmhost] fontconfig=%s\n", fconf);
-    }
+    lb_screen_stage(3, 0, 0);
     if (!start_jvm(home, cp)) { of_game_mark_boot_failed(); return 1; }
     if (!bind_java()) { of_game_mark_boot_failed(); return 1; }
 
@@ -235,6 +170,22 @@ int main(int argc, char **argv) {
     int64_t fpsStart = prev;
     int frames = 0;
     while (!of_game_should_quit()) {
+        {   /* Java 侧需要输入法时写 /tmp/pen_ime_req，这里调起宿主系统输入法 */
+            FILE *iq = fopen("/tmp/pen_ime_req", "r");
+            if (iq) {
+                char cap[2600]; memset(cap, 0, sizeof(cap));
+                size_t n = fread(cap, 1, sizeof(cap) - 1, iq);
+                fclose(iq);
+                remove("/tmp/pen_ime_req");
+                if (n > 0) {
+                    char *maxs = cap, *nl = strchr(cap, '\n');
+                    char initial[1500] = "", hint[600] = "";
+                    if (nl) { *nl = 0; snprintf(initial, sizeof(initial), "%s", nl + 1); char *nl2 = strchr(initial, '\n'); if (nl2) { *nl2 = 0; snprintf(hint, sizeof(hint), "%s", nl2 + 1); } }
+                    int maxlen = atoi(maxs); if (maxlen <= 0) maxlen = 128;
+                    of_game_request_ime("pen_ime", initial, hint, maxlen);
+                }
+            }
+        }
         OfGameEvent ev;
         while (of_game_poll_event(&ev)) {
             if (ev.type == OF_GAME_EVENT_SHUTDOWN || ev.type == OF_GAME_EVENT_NAVIGATE_BACK) {
@@ -247,6 +198,14 @@ int main(int argc, char **argv) {
             } else if (ev.type == OF_GAME_EVENT_KEY && g_key) {
                 (*g_env)->CallStaticVoidMethod(g_env, g_cls, g_key,
                                                (jint)(ev.keyDown ? 1 : 0), (jint)ev.keyCode);
+            } else if (ev.type == OF_GAME_EVENT_IME_RESULT) {
+                /* OpenFalcon 系统输入法结果：写 /tmp/pen_ime_res 给 Java 侧取（文件通道，免加 JNI）。 */
+                FILE *rf = fopen("/tmp/pen_ime_res", "w");
+                if (rf) {
+                    fputs(ev.imeConfirmed ? "1\n" : "0\n", rf);
+                    fputs(ev.imeText, rf);
+                    fclose(rf);
+                }
             }
             if ((*g_env)->ExceptionCheck(g_env)) { log_err("event throw"); (*g_env)->ExceptionClear(g_env); }
         }
@@ -264,7 +223,6 @@ int main(int argc, char **argv) {
             of_game_present_software();
             ++frames;
         }
-        /* 每 120 帧打一次实测帧率，方便在设备上看性能 */
         if (frames % 120 == 0) {
             int64_t now = nowNs();
             double sec = (double)(now - fpsStart) / 1e9;
@@ -273,8 +231,6 @@ int main(int argc, char **argv) {
                 fpsStart = now;
             }
         }
-        /* 自适应补睡：把一帧控制在 60Hz 的预算内。渲染本身慢了就不睡（不拖更慢），
-           快了只补足剩余时间；原来固定 usleep(16ms) 会把 24ms 的帧再推到 40ms。 */
         {
             int64_t spent = nowNs() - cur;
             int64_t budget = 16600000LL - spent;
@@ -283,6 +239,42 @@ int main(int argc, char **argv) {
     }
 done:
     fprintf(stderr, "[jvmhost] exit after %d frames\n", frames);
+    return 0;
+}
+
+int main(int argc, char **argv) {
+
+    /* OpenFalcon launches: game_arm64 --subengine --profile ... --app <id> --app-dir <dir> --page index */
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "--app-dir") == 0 && i + 1 < argc) {
+            snprintf(g_appDir, sizeof(g_appDir), "%s", argv[i + 1]);
+        }
+    }
+    if (g_appDir[0] && access(g_appDir, R_OK) != 0) g_appDir[0] = 0;
+
+    launcher_boot("8001891010070007", "Mindustry", g_appDir);
+
+    /* 帧缓冲先拿到：下载/校验都能画进度页 */
+    if (!of_game_init()) {
+        fprintf(stderr, "[jvmhost] of_game_init failed\n");
+        return 1;
+    }
+    of_game_set_immersive(true);
+    of_game_set_render_size(of_game_width(), of_game_height(), false);
+    lb_ui_attach();
+
+    /* 共享 JVM：失败不退出，给重试页 */
+    while (!lb_ensure_jvm()) {
+        lb_log("boot: shared JVM unavailable, waiting for retry");
+        if (!lb_ui_wait_retry(4)) { of_game_mark_boot_failed(); return 1; }
+    }
+
+    /* 启动器主页：等用户点「启动游戏」按钮，不自动进游戏 */
+    if (!lb_ui_wait_start()) { of_game_shutdown(); return 0; }
+
+    /* JVM 启动 + 游戏循环放进子进程：崩溃了父进程还在，可以重试 */
+    lb_run_supervised(mind_job, 0);
+
     of_game_shutdown();
     return 0;
 }
