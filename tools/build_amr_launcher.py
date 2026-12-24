@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RWX = os.path.join(ROOT, "..", "rwx-port")
 APPID = "8001891010070007"
 APP_NAME = "Mindustry"
-VERSION = "0.0.0"
+VERSION = "0.0.8"
 STAGE = os.path.join(ROOT, "build", "arm_stage")
 OUT = os.path.join(ROOT, "..", "dist", "mindustry_launcher_v%s.amr" % VERSION)
 JAR = "/home/pyx20130316/Desktop/AIworking/arc-build/Mindustry-160.8-arm64.jar"
@@ -32,10 +32,11 @@ def main():
     libs = os.path.join(share, "libs")
     os.makedirs(libs, exist_ok=True)
     shutil.copy2(JAR, os.path.join(libs, os.path.basename(JAR)))
-    # 把 JRE 直接打进包里（of_game/share/jre），设备无需联网下载。
-    # 启动器优先用包内 jre；没有时才回落到 /userdisk/shared/jre-pen 的共享 JVM。
-    shutil.copytree(os.path.join(RWX, "tools", "jdk", "jre-pen"),
-                    os.path.join(share, "jre"))
+    # JRE 不再打进包里：两个游戏共用 /userdisk/shared/jre-pen，首次启动下载一次（38MB）。
+    # 需要内嵌（离线包）时设环境变量 BUNDLE_JRE=1。
+    if os.environ.get("BUNDLE_JRE") == "1":
+        shutil.copytree(os.path.join(RWX, "tools", "jdk", "jre-pen"),
+                        os.path.join(share, "jre"))
 
     # 守卫页 stub（app.js.bin / index.js.bin）
     # 注意：必须用「像素工厂」自己的 stub。以前是从 rwx 的 amr_stage 直接拷的，

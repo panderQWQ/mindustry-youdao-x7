@@ -264,9 +264,11 @@ int main(int argc, char **argv) {
     lb_ui_attach();
 
     /* 共享 JVM：失败不退出，给重试页 */
-    while (!lb_ensure_jvm()) {
-        lb_log("boot: shared JVM unavailable, waiting for retry");
-        if (!lb_ui_wait_retry(4)) { of_game_mark_boot_failed(); return 1; }
+    /* 游戏包不再自带/下载 Java：运行环境由独立的「Java 运行环境」应用释放。
+       没装好就提示用户去打开那个应用（点了会重新检测）。 */
+    while (!lb_jvm_ready()) {
+        lb_log("boot: Java runtime missing, ask user to open the Java Runtime app");
+        if (!lb_ui_wait_need_java()) { of_game_mark_boot_failed(); return 1; }
     }
 
     /* 启动器主页：等用户点「启动游戏」按钮，不自动进游戏 */
